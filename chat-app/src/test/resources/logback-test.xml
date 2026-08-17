@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!--
+      컨테이너 기동/종료만 보고, 내부 stdout(mongod 로그 등)은 버립니다.
+      Docker 환경을 못 찾는 문제를 디버깅할 때는 org.testcontainers 를 DEBUG 로 올리세요 —
+      어떤 전략이 왜 실패했는지는 그 로거에만 나옵니다.
+    -->
+    <logger name="org.testcontainers" level="INFO"/>
+    <logger name="org.testcontainers.containers.output" level="WARN"/>
+    <logger name="com.github.dockerjava" level="WARN"/>
+
+    <logger name="com.kakaoclone" level="DEBUG"/>
+    <logger name="org.springframework" level="WARN"/>
+    <logger name="org.mongodb.driver" level="WARN"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

@@ -9,7 +9,10 @@ spring:
   #  users/friends/rooms 는 kakao-api 가 MySQL 로 다룹니다.
   data:
     mongodb:
-      uri: ${MONGO_URI:mongodb://kakao:kakao@localhost:27017/kakao_msg?authSource=admin}
+      # 로컬 스택은 인증을 켜지 않습니다 (replica set + 인증은 keyFile 이 필요).
+      # 호스트에서 붙을 때는 replicaSet 파라미터를 넣지 않습니다 — 넣으면 드라이버가
+      # 멤버 주소(mongo:27017)로 재접속을 시도해 호스트에서는 해석되지 않습니다.
+      uri: ${MONGO_URI:mongodb://localhost:27017/kakao_msg}
       auto-index-creation: true    # @CompoundIndex 를 기동 시 생성.
                                    # 운영에서는 끄고 마이그레이션 스크립트로 관리합니다
                                    # (대용량 컬렉션에 인덱스를 걸면 기동이 멈춥니다)
@@ -37,7 +40,9 @@ server:
 
 grpc:
   server:
-    port: 9092
+    # 9092~9093 은 Kafka(브로커/컨트롤러), 9090 은 Prometheus, 9091 은 kakao-api gRPC.
+    # 인프라와 겹치지 않는 포트를 씁니다.
+    port: 9095
 
 management:
   endpoints:
@@ -60,8 +65,12 @@ spring:
       on-profile: docker
   data:
     mongodb:
-      uri: ${MONGO_URI:mongodb://kakao:kakao@mongo:27017/kakao_msg?authSource=admin&replicaSet=rs0}
+      # 앱을 컨테이너로 넣을 때는 이렇게 덮어씁니다:
+      #   MONGO_URI=mongodb://mongo:27017/kakao_msg?replicaSet=rs0
+      # 컨테이너 안에서만 멤버 주소(mongo:27017)가 해석되므로 replicaSet 을 쓸 수 있습니다.
+      # 호스트에서는 그 이름을 못 찾으므로 직접 연결로 붙습니다.
+      uri: ${MONGO_URI:mongodb://localhost:27017/kakao_msg}
     redis:
-      host: ${REDIS_HOST:redis}
+      host: ${REDIS_HOST:localhost}
   kafka:
-    bootstrap-servers: ${KAFKA_SERVERS:kafka:9092}
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}

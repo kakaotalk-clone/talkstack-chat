@@ -17,8 +17,14 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-mongodb")
 
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
-    implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.kafka:spring-kafka")
+
+    // 이 서비스는 gRPC 로만 요청을 받지만, HTTP 서버는 필요합니다 —
+    // actuator 의 /health 와 /prometheus 를 노출해야 Phase 4 부하테스트에서
+    // 스레드·처리량을 관찰할 수 있습니다. 이게 없으면 Prometheus 가 긁을 대상이 없습니다.
+    implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("io.micrometer:micrometer-registry-prometheus")
 
     testImplementation("org.testcontainers:junit-jupiter")
     testImplementation("org.testcontainers:mongodb")
