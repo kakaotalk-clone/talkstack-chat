@@ -18,3 +18,12 @@ dependencies {
     implementation("io.micrometer:micrometer-registry-prometheus")
     implementation("org.springframework.kafka:spring-kafka")
 }
+
+// Dockerfile 이 이름으로 복사하므로 고정합니다.
+// jar 를 끄지 않으면 build/libs 에 app.jar 와 *-plain.jar 두 개가 생깁니다.
+tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {
+    archiveFileName.set("app.jar")
+}
+tasks.named<Jar>("jar") {
+    enabled = false
+}

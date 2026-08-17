@@ -32,6 +32,11 @@ spring:
 server:
   port: 8082
   tomcat:
+    mbeanregistry:
+      # ★ 기본값이 false 라 켜지 않으면 tomcat_threads_busy 지표가 아예 안 나옵니다.
+      #   ARCHITECTURE.md §6-A 를 검증하려면 이 지표와 hikaricp_connections_pending 을
+      #   나란히 봐야 하는데, 절반이 없으면 병목이 스레드인지 커넥션인지 판단할 수 없습니다.
+      enabled: true
     threads:
       # 이 서비스는 DB 커넥션 풀조차 없습니다(Mongo 는 자체 커넥션 관리).
       # 기본 200 으로 충분합니다 (ARCHITECTURE.md §6-A)

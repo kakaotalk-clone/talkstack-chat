@@ -1,0 +1,14 @@
+.git
+.gradle
+src
+gradle
+gradlew
+gradlew.bat
+*.md
+# build/libs/app.jar 만 필요합니다
+build/classes
+build/resources
+build/tmp
+build/reports
+build/test-results
+build/generated
