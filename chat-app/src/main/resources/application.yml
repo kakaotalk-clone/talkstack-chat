@@ -29,6 +29,18 @@ spring:
       properties:
         linger.ms: 5     # 5ms 모아서 보내면 처리량이 크게 오릅니다
 
+        # ★ KafkaTemplate.send() 는 완전한 논블로킹이 아닙니다.
+        #   토픽 메타데이터를 못 받거나 버퍼가 가득 차면 max.block.ms 동안
+        #   호출 스레드를 그대로 붙잡습니다. 기본값이 60초라,
+        #   Kafka 가 잠깐 끊기면 메시지 전송 요청 스레드가 60초씩 묶여
+        #   Tomcat 스레드 200개가 순식간에 고갈됩니다.
+        #
+        #   채팅 메시지는 발행이 실패해도 저장은 이미 끝났고 수신자는
+        #   재접속 sync 로 따라잡습니다. 오래 기다릴 이유가 없습니다.
+        max.block.ms: 2000
+        delivery.timeout.ms: 5000
+        request.timeout.ms: 3000
+
 server:
   port: 8082
   tomcat:

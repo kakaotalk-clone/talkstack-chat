@@ -4,6 +4,7 @@ import com.kakaoclone.chat.domain.message.MessageEventPublisher;
 import com.kakaoclone.chat.domain.read.ReadReceiptRepository;
 import com.kakaoclone.chat.domain.room.RoomMemberPort;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
  *   <li>{@code markRead} 가 false(오래된 이벤트)면 브로드캐스트 자체를 생략</li>
  * </ol>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ReadReceiptService {
@@ -42,8 +44,19 @@ public class ReadReceiptService {
 
         // 다른 참여자에게 알려야 발신자 화면의 "1" 이 사라집니다.
         // 메시지와 같은 fanout 파이프라인을 그대로 씁니다.
-        eventPublisher.publishReadUpdated(
-                roomId, userId, seq, minReadSeq, roomMemberPort.findActiveMemberIds(roomId));
+        //
+        // ★ 전파 실패가 읽음 처리 자체를 실패시키면 안 됩니다.
+        //   읽음 상태는 이미 Redis 에 반영됐고, 실패한 건 알림뿐입니다.
+        //   여기서 예외를 던지면 방 멤버 조회가 잠깐 안 될 때 사용자가
+        //   "읽음이 안 됩니다" 를 겪습니다 — 실제로는 읽은 것으로 저장돼 있는데도요.
+        //   상대 화면의 "1" 은 그 사람이 재접속하면 sync 로 맞춰집니다.
+        try {
+            eventPublisher.publishReadUpdated(
+                    roomId, userId, seq, minReadSeq, roomMemberPort.findActiveMemberIds(roomId));
+        } catch (RuntimeException e) {
+            log.warn("읽음 전파 실패(읽음 자체는 반영됨): room={}, user={}, seq={}",
+                    roomId, userId, seq, e);
+        }
 
         return ReadResult.updated(minReadSeq);
     }

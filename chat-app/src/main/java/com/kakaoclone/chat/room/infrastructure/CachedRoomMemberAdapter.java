@@ -45,11 +45,21 @@ public class CachedRoomMemberAdapter implements RoomMemberPort {
         return loadAndCache(roomId);
     }
 
+    /**
+     * 캐시 미스 시 kakao-api 를 호출할 때의 상한.
+     *
+     * <p><b>데드라인이 없으면 위험합니다.</b> blocking 스텁은 상대가 응답하지 않으면
+     * 무한정 기다립니다 — api 가 잠깐 내려가면 chat 의 요청 스레드가 하나씩 묶여
+     * 결국 서비스 전체가 멈춥니다. 이 경로는 캐시 미스 때만 타므로 짧게 잡습니다.
+     */
+    private static final long DEADLINE_MS = 2_000;
+
     private List<Long> loadAndCache(long roomId) {
         List<Long> memberIds;
         try {
-            memberIds = roomService.getRoomMembers(
-                            GetRoomMembersRequest.newBuilder().setRoomId(roomId).build())
+            memberIds = roomService
+                    .withDeadlineAfter(DEADLINE_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    .getRoomMembers(GetRoomMembersRequest.newBuilder().setRoomId(roomId).build())
                     .getUserIdsList();
         } catch (StatusRuntimeException e) {
             log.error("방 멤버 조회 실패: roomId={}, status={}", roomId, e.getStatus(), e);

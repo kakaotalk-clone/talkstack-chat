@@ -50,8 +50,24 @@ public abstract class ChatIntegrationTestSupport {
         registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
         registry.add("spring.data.mongodb.uri",
                 () -> MONGO.getReplicaSetUrl("kakao_msg_test"));
-        // Kafka 없이 돌리기 위해 프로듀서가 붙지 못하는 주소를 줍니다.
-        // 발행 실패는 로그만 남고 저장을 되돌리지 않으므로 테스트에 영향이 없습니다.
+        // Kafka 없이 돌립니다. 발행 실패는 저장을 되돌리지 않으므로 검증에 영향이 없습니다.
         registry.add("spring.kafka.bootstrap-servers", () -> "localhost:1");
+
+        // ★ 이걸 짧게 잡지 않으면 테스트가 통째로 멈춥니다.
+        //   KafkaTemplate.send() 는 토픽 메타데이터를 못 받으면 max.block.ms
+        //   (기본 60초) 동안 호출 스레드를 붙잡습니다. 읽음 처리마다 60초씩
+        //   걸려 7개 테스트에 7분이 걸렸습니다.
+        registry.add("spring.kafka.producer.properties.max.block.ms", () -> "300");
+        registry.add("spring.kafka.producer.properties.delivery.timeout.ms", () -> "1000");
+        registry.add("spring.kafka.producer.properties.request.timeout.ms", () -> "500");
+
+        // ★ gRPC 서버를 끕니다(-1 = 비활성).
+        //   켜두면 개발 중 bootRun 으로 띄워둔 chat-app 과 9095 를 놓고 충돌해
+        //   "Address already in use" 로 컨텍스트가 아예 못 뜹니다.
+        //   이 테스트들은 gRPC 진입점을 쓰지 않고 서비스 계층을 직접 호출합니다.
+        registry.add("grpc.server.port", () -> "-1");
+
+        // 방 멤버 조회 gRPC 도 쓰지 않습니다 (붙지 못하는 주소로 고정)
+        registry.add("grpc.client.room-service.address", () -> "static://localhost:1");
     }
 }
