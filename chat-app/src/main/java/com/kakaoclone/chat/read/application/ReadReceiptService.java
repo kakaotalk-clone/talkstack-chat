@@ -1,6 +1,8 @@
 package com.kakaoclone.chat.read.application;
 
+import com.kakaoclone.chat.domain.message.MessageEventPublisher;
 import com.kakaoclone.chat.domain.read.ReadReceiptRepository;
+import com.kakaoclone.chat.domain.room.RoomMemberPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +24,8 @@ import org.springframework.stereotype.Service;
 public class ReadReceiptService {
 
     private final ReadReceiptRepository readReceiptRepository;
+    private final RoomMemberPort roomMemberPort;
+    private final MessageEventPublisher eventPublisher;
 
     /**
      * @return 갱신됐으면 새 {@code minReadSeq}, 오래된 이벤트라 무시했으면 비어 있음
@@ -29,10 +33,36 @@ public class ReadReceiptService {
     public ReadResult markRead(long roomId, long userId, long seq) {
         boolean changed = readReceiptRepository.markRead(roomId, userId, seq);
         if (!changed) {
-            // 순서가 뒤바뀌어 도착한 이벤트 — 브로드캐스트하지 않습니다
+            // 순서가 뒤바뀌어 도착한 이벤트 — 발행조차 하지 않습니다.
+            // 이 걸러내기가 읽음 트래픽 폭증을 막는 세 장치 중 하나입니다.
             return ReadResult.ignored();
         }
-        return ReadResult.updated(readReceiptRepository.minReadSeq(roomId));
+
+        long minReadSeq = readReceiptRepository.minReadSeq(roomId);
+
+        // 다른 참여자에게 알려야 발신자 화면의 "1" 이 사라집니다.
+        // 메시지와 같은 fanout 파이프라인을 그대로 씁니다.
+        eventPublisher.publishReadUpdated(
+                roomId, userId, seq, minReadSeq, roomMemberPort.findActiveMemberIds(roomId));
+
+        return ReadResult.updated(minReadSeq);
+    }
+
+    /**
+     * 발신자를 자기 메시지의 "읽은 사람"으로 올립니다.
+     *
+     * <p><b>왜 필요한가:</b> 이걸 안 하면 두 가지가 동시에 틀립니다.
+     * <ul>
+     *   <li>미읽음 수에 발신자 자신이 포함됩니다 (1:1 방에서 "2" 가 뜹니다)</li>
+     *   <li>{@code minReadSeq} 를 발신자의 낡은 읽음 위치가 끌어내려,
+     *       상대가 읽어도 발신자 화면의 "1" 이 사라지지 않습니다</li>
+     * </ul>
+     *
+     * <p>브로드캐스트하지 않습니다 — 자기가 쓴 걸 읽었다는 사실은
+     * 다른 참여자의 화면을 바꾸지 않으므로 알릴 이유가 없습니다.
+     */
+    public void markSelfRead(long roomId, long senderId, long seq) {
+        readReceiptRepository.markRead(roomId, senderId, seq);
     }
 
     /** 이 메시지를 아직 안 읽은 인원 수 — 말풍선 옆의 그 숫자 */

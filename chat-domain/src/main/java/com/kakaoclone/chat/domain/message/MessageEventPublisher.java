@@ -19,4 +19,14 @@ public interface MessageEventPublisher {
      *                  왕복 한 번을 줄이는 게 초당 수천 건에서는 큽니다.
      */
     void publishMessageCreated(Message message, java.util.List<Long> memberIds);
+
+    /**
+     * 읽음 변경을 발행합니다. 같은 fanout 파이프라인을 타고 다른 참여자에게 전달돼
+     * 발신자 화면의 "1" 이 사라집니다.
+     *
+     * <p>실제로 바뀐 경우에만 부르세요 — 순서가 뒤바뀌어 도착한 이벤트까지 발행하면
+     * 읽음 트래픽이 메시지보다 많아집니다.
+     */
+    void publishReadUpdated(long roomId, long userId, long seq, long minReadSeq,
+                            java.util.List<Long> memberIds);
 }

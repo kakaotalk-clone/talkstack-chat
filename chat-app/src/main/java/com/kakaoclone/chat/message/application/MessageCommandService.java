@@ -71,7 +71,11 @@ public class MessageCommandService {
                     .orElseThrow(() -> new BusinessException(ErrorCode.INTERNAL_ERROR));
         }
 
-        // 4) 이벤트 발행 (Kafka, 논블로킹)
+        // 4) 발신자를 읽은 것으로 처리합니다.
+        //    이벤트 발행보다 먼저 해야 아래 unreadCount 에서 발신자가 빠집니다.
+        readReceiptService.markSelfRead(command.roomId(), command.senderId(), seq);
+
+        // 5) 이벤트 발행 (Kafka, 논블로킹)
         //    발행이 실패해도 저장을 되돌리지 않습니다 — 실시간 전달만 못 할 뿐,
         //    수신자가 재접속하면 delta sync 로 따라잡습니다.
         eventPublisher.publishMessageCreated(message, memberIds);

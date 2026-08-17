@@ -22,9 +22,33 @@ import org.springframework.stereotype.Component;
 public class KafkaMessageEventPublisher implements MessageEventPublisher {
 
     public static final String TOPIC_MESSAGE_CREATED = "message.created";
+    public static final String TOPIC_READ_UPDATED = "read.updated";
 
     private final KafkaTemplate<String, byte[]> kafkaTemplate;
     private final MessageEventSerializer serializer;
+
+    @Override
+    public void publishReadUpdated(long roomId, long userId, long seq, long minReadSeq,
+                                   java.util.List<Long> memberIds) {
+        // 파티션 키도 roomId — 같은 방의 메시지·읽음이 같은 파티션에 들어가
+        // 컨슈머에서 순서가 뒤집히지 않습니다.
+        byte[] payload = com.kakaoclone.protocol.event.ReadUpdatedEvent.newBuilder()
+                .setRoomId(roomId)
+                .setUserId(userId)
+                .setSeq(seq)
+                .setMinReadSeq(minReadSeq)
+                .addAllMemberIds(memberIds)
+                .setOccurredAt(System.currentTimeMillis())
+                .build()
+                .toByteArray();
+
+        kafkaTemplate.send(TOPIC_READ_UPDATED, String.valueOf(roomId), payload)
+                .whenComplete((r, ex) -> {
+                    if (ex != null) {
+                        log.error("read.updated 발행 실패: room={}, user={}", roomId, userId, ex);
+                    }
+                });
+    }
 
     @Override
     public void publishMessageCreated(Message message, java.util.List<Long> memberIds) {
