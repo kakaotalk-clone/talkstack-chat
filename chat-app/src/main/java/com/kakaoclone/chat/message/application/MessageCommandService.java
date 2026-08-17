@@ -13,25 +13,23 @@ import org.springframework.stereotype.Service;
 /**
  * 메시지 전송 유스케이스.
  *
- * <p><b>이 클래스에 {@code @Transactional} 이 없는 것은 의도된 설계입니다.</b>
- * seq 발번(Redis) · 이벤트 발행(Kafka) · 미읽음 계산(Redis) 이 모두 외부 호출인데,
- * 이들을 트랜잭션으로 감싸면 DB 커넥션을 그 시간 내내 붙잡습니다.
- * DB 쓰기는 {@link MessageWriter} 안에서만 일어나고 3ms 안에 끝납니다.
+ * <p><b>이 경로에는 트랜잭션이 없습니다.</b> 메시지 저장은 MongoDB 단일 도큐먼트
+ * 쓰기이고, 도큐먼트 단위 원자성은 Mongo 가 보장합니다. 초당 6,000건이 지나가는
+ * 이 경로에 커넥션 풀 경합이 아예 없다는 뜻입니다.
  *
- * <pre>
- *   트랜잭션 안에 외부 호출을 넣으면:
- *     DB 점유 3ms → 48ms  ⇒  필요 커넥션 4.5개 → 72개  ⇒  풀 고갈
- * </pre>
+ * <p>관계형에 뒀다면 seq 발번(Redis) · 이벤트 발행(Kafka) · 미읽음 계산(Redis)이
+ * 전부 외부 호출이라, 이들을 트랜잭션 밖으로 빼내는 설계가 필요했습니다.
+ * 저장소를 바꾸면서 그 문제 자체가 사라졌습니다.
+ * (ARCHITECTURE.md §6-A — 이제 그 계산은 kakao-api 에만 적용됩니다)
  *
- * ArchUnit 의 {@code NO_EXTERNAL_CALL_IN_TRANSACTION} 규칙이 이를 강제합니다.
- * (ARCHITECTURE.md §6-A)
+ * <p>멱등성은 2중입니다. 아래 사전 조회가 빠른 경로이고, 동시 재전송은
+ * {@code uk_room_client_msg} 유니크 인덱스가 막습니다.
  */
 @Service
 @RequiredArgsConstructor
 public class MessageCommandService {
 
     private final SeqAllocator seqAllocator;
-    private final MessageWriter messageWriter;
     private final MessageRepository messageRepository;
     private final MessageEventPublisher eventPublisher;
     private final ReadReceiptService readReceiptService;
@@ -44,26 +42,28 @@ public class MessageCommandService {
             return duplicated(existing.get());
         }
 
-        // 2) seq 발번 (Redis, 트랜잭션 밖)
+        // 2) seq 발번 (Redis Lua, 원자적)
         long seq = seqAllocator.next(command.roomId());
 
         Message message = Message.create(
                 command.roomId(), seq, command.senderId(), command.type(),
                 command.content(), command.attachment(), command.clientMessageId());
 
-        // 3) DB 쓰기 — 여기만 트랜잭션
+        // 3) 저장 — 단일 도큐먼트 insert
         try {
-            messageWriter.write(message);
+            messageRepository.save(message);
         } catch (DuplicateMessageException e) {
-            // 동시 재전송이 유니크 제약에 걸린 경우. 발번한 seq 는 버려집니다
-            // (seq 에 구멍이 생기지만 단조 증가는 유지되므로 sync 에 문제없습니다)
+            // 동시 재전송이 유니크 인덱스에 걸린 경우. 발번한 seq 는 버려집니다.
+            // seq 에 구멍이 생기지만 단조 증가는 유지되므로 delta sync 에 문제없습니다.
             return messageRepository
                     .findByClientMessageId(command.roomId(), command.clientMessageId())
                     .map(this::duplicated)
                     .orElseThrow(() -> new BusinessException(ErrorCode.INTERNAL_ERROR));
         }
 
-        // 4) 이벤트 발행 (Kafka, 트랜잭션 밖 · 논블로킹)
+        // 4) 이벤트 발행 (Kafka, 논블로킹)
+        //    발행이 실패해도 저장을 되돌리지 않습니다 — 실시간 전달만 못 할 뿐,
+        //    수신자가 재접속하면 delta sync 로 따라잡습니다.
         eventPublisher.publishMessageCreated(message);
 
         long unread = readReceiptService.unreadCount(command.roomId(), seq);

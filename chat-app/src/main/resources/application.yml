@@ -3,12 +3,26 @@ spring:
     name: kakao-chat
   profiles:
     default: local
+
+  # ── 메시지 저장소: MongoDB ──────────────────────────────────
+  #  단건 append · 조인 없음 · 트랜잭션 불필요 → 관계형이 줄 게 없습니다.
+  #  users/friends/rooms 는 kakao-api 가 MySQL 로 다룹니다.
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://kakao:kakao@localhost:27017/kakao_msg?authSource=admin}
+      auto-index-creation: true    # @CompoundIndex 를 기동 시 생성.
+                                   # 운영에서는 끄고 마이그레이션 스크립트로 관리합니다
+                                   # (대용량 컬렉션에 인덱스를 걸면 기동이 멈춥니다)
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+
   kafka:
     bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
-      acks: "1"          # 리더만 확인. 채팅 메시지는 재접속 sync 로 복구되므로 all 까지 필요 없음
+      acks: "1"          # 리더만 확인. 유실돼도 재접속 sync 로 복구되므로 all 까지 필요 없음
       properties:
         linger.ms: 5     # 5ms 모아서 보내면 처리량이 크게 오릅니다
 
@@ -16,7 +30,8 @@ server:
   port: 8082
   tomcat:
     threads:
-      # Little's Law: 1,500 TPS × 10ms = 15개. 기본 200 으로 13배 여유 (§6-A)
+      # 이 서비스는 DB 커넥션 풀조차 없습니다(Mongo 는 자체 커넥션 관리).
+      # 기본 200 으로 충분합니다 (ARCHITECTURE.md §6-A)
       max: 200
       min-spare: 20
 
@@ -38,45 +53,15 @@ logging:
     com.kakaoclone: DEBUG
 
 ---
-# ── local : Docker 없이 기동 (H2) ──────────────────────────────
-spring:
-  config:
-    activate:
-      on-profile: local
-  datasource:
-    url: jdbc:h2:mem:kakao_msg;MODE=MySQL;DB_CLOSE_DELAY=-1;INIT=RUNSCRIPT FROM 'classpath:db/h2-init.sql'
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
-  data:
-    redis:
-      host: localhost
-      port: 6379
-  kafka:
-    bootstrap-servers: localhost:9092
-
----
 # ── docker : Compose 스택 ──────────────────────────────────────
 spring:
   config:
     activate:
       on-profile: docker
-  datasource:
-    url: jdbc:mysql://mysql:3306/kakao_msg?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
-    username: ${DB_USER:kakao}
-    password: ${DB_PASSWORD:kakao}
-    hikari:
-      # DB 점유 3ms × 1,500 TPS = 4.5개. 넉넉히 20 (§6-A)
-      maximum-pool-size: 20
-      minimum-idle: 5
-      connection-timeout: 3000
-      leak-detection-threshold: 5000   # ★ 트랜잭션 안 외부 호출을 로그로 잡아냅니다
-  flyway:
-    enabled: true
-    locations: classpath:db/migration
   data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://kakao:kakao@mongo:27017/kakao_msg?authSource=admin&replicaSet=rs0}
     redis:
       host: ${REDIS_HOST:redis}
-      port: 6379
   kafka:
     bootstrap-servers: ${KAFKA_SERVERS:kafka:9092}

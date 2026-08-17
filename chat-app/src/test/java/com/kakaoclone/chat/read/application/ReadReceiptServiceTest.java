@@ -1,6 +1,6 @@
 package com.kakaoclone.chat.read.application;
 
-import com.kakaoclone.chat.support.RedisTestSupport;
+import com.kakaoclone.chat.support.ChatIntegrationTestSupport;
 import com.kakaoclone.common.redis.RedisKeys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 멤버를 순회하지 않으므로 200명 방에서도 비용이 같습니다.
  */
 @DisplayName("읽음 처리")
-class ReadReceiptServiceTest extends RedisTestSupport {
+class ReadReceiptServiceTest extends ChatIntegrationTestSupport {
 
     private static final long ROOM_ID = 42L;
     private static final long ALICE = 10L;

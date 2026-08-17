@@ -39,11 +39,17 @@ class ArchitectureTest {
             .because("도메인은 스프링 컨텍스트 없이, 전송 포맷과 무관하게 테스트되어야 합니다");
 
     /**
-     * ★ ARCHITECTURE.md §6-A — 이 서비스에서 가장 중요한 규칙.
+     * ARCHITECTURE.md §6-A — 다만 이 서비스에서는 <b>선제적 가드</b>입니다.
      *
-     * <p>메시지 전송 경로는 초당 1,500건이 지나갑니다. 트랜잭션 안에서
-     * Kafka(30ms)나 gRPC(15ms)를 호출하면 필요 커넥션이 4.5개에서 72개로 뛰어
-     * 풀이 즉시 고갈됩니다.
+     * <p>메시지 저장이 MongoDB 단일 도큐먼트 쓰기로 바뀌면서 이 경로에는
+     * 트랜잭션이 아예 없어졌습니다. 지킬 대상이 없으니 지금은 통과만 합니다
+     * ({@code allowEmptyShould(true)}).
+     *
+     * <p>그래도 남겨두는 이유: 나중에 "메시지 저장 + 방 메타 갱신을 원자적으로"
+     * 같은 요구가 생겨 Mongo 멀티 도큐먼트 트랜잭션을 도입하는 순간,
+     * 같은 함정이 그대로 되살아납니다. 그때 이 규칙이 먼저 잡습니다.
+     *
+     * <p>실제로 이 규칙이 일하는 곳은 MySQL 을 쓰는 kakao-api 입니다.
      *
      * <p>{@code containAnyMethodsThat} 인 이유: {@code @Transactional} 은 보통
      * 메서드에 붙습니다. {@code areAnnotatedWith} 로 쓰면 클래스 레벨만 보므로
@@ -59,6 +65,21 @@ class ArchitectureTest {
             .because("트랜잭션 안에서 외부를 호출하면 DB 커넥션 풀이 고갈됩니다 "
                     + "(ARCHITECTURE.md §6-A)")
             .allowEmptyShould(true);
+
+    /**
+     * 도메인이 저장소 종류를 모르게 유지합니다.
+     *
+     * <p>{@code Message} 는 MySQL 시절에도 불변 POJO 였고 MongoDB 로 옮긴 뒤에도
+     * 그대로였습니다 — 저장소 교체가 도메인에 한 줄도 닿지 않았다는 뜻입니다.
+     * 매핑은 {@code MessageDocument} 가 전담합니다.
+     */
+    @ArchTest
+    static final ArchRule 도메인은_몽고DB를_모른다 = noClasses()
+            .that().resideInAnyPackage("..chat.domain..", "..application..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "org.springframework.data.mongodb..",
+                    "com.mongodb..")
+            .because("저장소 교체가 도메인·유스케이스에 닿지 않아야 합니다");
 
     @ArchTest
     static final ArchRule 프로토콜_변환은_presentation_과_infrastructure_에서만 = noClasses()
