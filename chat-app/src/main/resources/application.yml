@@ -44,6 +44,11 @@ server:
       min-spare: 20
 
 grpc:
+  client:
+    room-service:
+      # 방 멤버 조회. Redis 캐시가 미스일 때만 호출되므로 트래픽은 낮습니다.
+      address: ${ROOM_GRPC:static://localhost:9091}
+      negotiation-type: plaintext
   server:
     # 9092~9093 은 Kafka(브로커/컨트롤러), 9090 은 Prometheus, 9091 은 kakao-api gRPC.
     # 인프라와 겹치지 않는 포트를 씁니다.

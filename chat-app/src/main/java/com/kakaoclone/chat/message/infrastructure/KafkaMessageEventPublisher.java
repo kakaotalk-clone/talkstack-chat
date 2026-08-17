@@ -27,10 +27,10 @@ public class KafkaMessageEventPublisher implements MessageEventPublisher {
     private final MessageEventSerializer serializer;
 
     @Override
-    public void publishMessageCreated(Message message) {
+    public void publishMessageCreated(Message message, java.util.List<Long> memberIds) {
         String partitionKey = String.valueOf(message.roomId());
 
-        kafkaTemplate.send(TOPIC_MESSAGE_CREATED, partitionKey, serializer.serialize(message))
+        kafkaTemplate.send(TOPIC_MESSAGE_CREATED, partitionKey, serializer.serialize(message, memberIds))
                 .whenComplete((result, ex) -> {
                     if (ex != null) {
                         // 발행 실패는 메시지 저장 자체를 되돌리지 않습니다.

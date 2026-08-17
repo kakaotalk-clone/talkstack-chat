@@ -11,6 +11,15 @@ spring:
       value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
       auto-offset-reset: latest   # 밀린 메시지를 몰아서 릴레이하지 않습니다
       enable-auto-commit: false   # 처리 성공 후 수동 커밋
+    listener:
+      # ★ enable-auto-commit=false 만으로는 부족합니다.
+      #   ack-mode 기본값은 BATCH 이고, 그 상태에서는 리스너에 Acknowledgment 가
+      #   주입되지 않아 다음으로 매번 실패합니다:
+      #     "No Acknowledgment available as an argument,
+      #      the listener container must have a MANUAL AckMode"
+      #   증상이 고약합니다 — 메시지는 Kafka 에 잘 쌓이고 컨슈머도 읽는데
+      #   핸들러 진입 전에 죽어서, fanout 만 조용히 안 됩니다.
+      ack-mode: manual
   data:
     redis:
       host: ${REDIS_HOST:localhost}

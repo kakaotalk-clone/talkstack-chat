@@ -4,11 +4,14 @@ import com.kakaoclone.chat.domain.message.DuplicateMessageException;
 import com.kakaoclone.chat.domain.message.Message;
 import com.kakaoclone.chat.domain.message.MessageEventPublisher;
 import com.kakaoclone.chat.domain.message.MessageRepository;
+import com.kakaoclone.chat.domain.room.RoomMemberPort;
 import com.kakaoclone.chat.read.application.ReadReceiptService;
 import com.kakaoclone.common.error.BusinessException;
 import com.kakaoclone.common.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 /**
  * 메시지 전송 유스케이스.
@@ -33,8 +36,15 @@ public class MessageCommandService {
     private final MessageRepository messageRepository;
     private final MessageEventPublisher eventPublisher;
     private final ReadReceiptService readReceiptService;
+    private final RoomMemberPort roomMemberPort;
 
     public SendResult send(SendCommand command) {
+        // 0) 방 참여자 확인 — 남의 방에 못 쓰게 막고, 동시에 fanout 대상을 얻습니다
+        List<Long> memberIds = roomMemberPort.findActiveMemberIds(command.roomId());
+        if (!memberIds.contains(command.senderId())) {
+            throw new BusinessException(ErrorCode.NOT_ROOM_MEMBER);
+        }
+
         // 1) 멱등성 빠른 경로 — 재전송이면 기존 결과를 그대로 돌려줍니다
         var existing = messageRepository.findByClientMessageId(
                 command.roomId(), command.clientMessageId());
@@ -64,7 +74,7 @@ public class MessageCommandService {
         // 4) 이벤트 발행 (Kafka, 논블로킹)
         //    발행이 실패해도 저장을 되돌리지 않습니다 — 실시간 전달만 못 할 뿐,
         //    수신자가 재접속하면 delta sync 로 따라잡습니다.
-        eventPublisher.publishMessageCreated(message);
+        eventPublisher.publishMessageCreated(message, memberIds);
 
         long unread = readReceiptService.unreadCount(command.roomId(), seq);
         return new SendResult(message, unread, false);

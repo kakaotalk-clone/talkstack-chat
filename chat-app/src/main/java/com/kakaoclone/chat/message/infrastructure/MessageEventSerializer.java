@@ -18,9 +18,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class MessageEventSerializer {
 
-    public byte[] serialize(Message message) {
+    public byte[] serialize(Message message, java.util.List<Long> memberIds) {
         return MessageCreated.newBuilder()
                 .setMessage(toProto(message))
+                .addAllMemberIds(memberIds)
+                .setMemberCount(memberIds.size())
                 .setOccurredAt(message.createdAt().toEpochMilli())
                 .build()
                 .toByteArray();

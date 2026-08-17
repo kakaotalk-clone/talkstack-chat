@@ -13,6 +13,10 @@ public interface MessageEventPublisher {
     /**
      * 논블로킹으로 발행합니다. {@code send().get()} 처럼 기다리면
      * 요청 스레드가 그만큼 묶입니다.
+     *
+     * @param memberIds fanout 대상(발신자 포함). 이벤트에 실어 보내면 컨슈머가
+     *                  방 정보를 다시 조회하지 않아도 됩니다 — 메시지 1건당
+     *                  왕복 한 번을 줄이는 게 초당 수천 건에서는 큽니다.
      */
-    void publishMessageCreated(Message message);
+    void publishMessageCreated(Message message, java.util.List<Long> memberIds);
 }

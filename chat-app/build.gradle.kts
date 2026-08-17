@@ -9,6 +9,8 @@ dependencies {
     implementation(platform("io.grpc:grpc-bom:1.63.0"))
     implementation("com.kakaoclone:gen-java:1.0.0-SNAPSHOT")
     implementation("net.devh:grpc-server-spring-boot-starter:3.1.0.RELEASE")
+    // api 의 RoomService 호출 (방 멤버 조회, 캐시 미스 시에만)
+    implementation("net.devh:grpc-client-spring-boot-starter:3.1.0.RELEASE")
 
     // ★ 메시지는 MongoDB.
     //   단건 append + 조인 없음 + 트랜잭션 불필요 → 관계형이 줄 수 있는 게 없습니다.
