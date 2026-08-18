@@ -18,9 +18,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 방 멤버 조회: Redis 캐시 → 미스 시 kakao-api gRPC → 캐시 워밍.
+ * 방 멤버 조회: Redis 캐시 → 미스 시 talkstack-api gRPC → 캐시 워밍.
  *
- * <p>캐시는 kakao-api 도 같은 키({@code room:{id}:members})로 씁니다. 방을 만들거나
+ * <p>캐시는 talkstack-api 도 같은 키({@code room:{id}:members})로 씁니다. 방을 만들거나
  * 멤버가 바뀌면 api 가 무효화하고, 다음 조회 때 누가 먼저 오든 채워 넣습니다.
  * 키 이름은 {@code RedisKeys} 로 공유하므로 어긋날 일이 없습니다.
  */
@@ -46,7 +46,7 @@ public class CachedRoomMemberAdapter implements RoomMemberPort {
     }
 
     /**
-     * 캐시 미스 시 kakao-api 를 호출할 때의 상한.
+     * 캐시 미스 시 talkstack-api 를 호출할 때의 상한.
      *
      * <p><b>데드라인이 없으면 위험합니다.</b> blocking 스텁은 상대가 응답하지 않으면
      * 무한정 기다립니다 — api 가 잠깐 내려가면 chat 의 요청 스레드가 하나씩 묶여

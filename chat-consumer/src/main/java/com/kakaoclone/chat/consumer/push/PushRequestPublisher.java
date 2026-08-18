@@ -11,12 +11,12 @@ import java.util.List;
 /**
  * 미접속자에게 보낼 Web Push 요청을 발행합니다.
  *
- * <p>실제 발송은 kakao-api 가 합니다 — 구독 정보(endpoint·키)가 {@code kakao_core} 에
+ * <p>실제 발송은 talkstack-api 가 합니다 — 구독 정보(endpoint·키)가 {@code kakao_core} 에
  * 있고, 저장소를 넘나들지 않는다는 규칙 때문입니다. 여기서는 "누구에게 보내야 하는가"
  * 만 판단합니다. 그 판단에 필요한 세션 레지스트리는 이미 fanout 이 들고 있습니다.
  *
  * <p>알림 문구에 필요한 방 제목·발신자 이름도 {@code kakao_core} 에만 있으므로
- * id 만 실어 보내고 kakao-api 가 완성합니다.
+ * id 만 실어 보내고 talkstack-api 가 완성합니다.
  */
 @Slf4j
 @Component

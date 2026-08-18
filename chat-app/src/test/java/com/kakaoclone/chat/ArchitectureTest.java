@@ -49,7 +49,7 @@ class ArchitectureTest {
      * 같은 요구가 생겨 Mongo 멀티 도큐먼트 트랜잭션을 도입하는 순간,
      * 같은 함정이 그대로 되살아납니다. 그때 이 규칙이 먼저 잡습니다.
      *
-     * <p>실제로 이 규칙이 일하는 곳은 MySQL 을 쓰는 kakao-api 입니다.
+     * <p>실제로 이 규칙이 일하는 곳은 MySQL 을 쓰는 talkstack-api 입니다.
      *
      * <p>{@code containAnyMethodsThat} 인 이유: {@code @Transactional} 은 보통
      * 메서드에 붙습니다. {@code areAnnotatedWith} 로 쓰면 클래스 레벨만 보므로

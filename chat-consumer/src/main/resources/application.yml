@@ -1,6 +1,6 @@
 spring:
   application:
-    name: kakao-chat-consumer
+    name: talkstack-chat-consumer
   profiles:
     default: local
   kafka:

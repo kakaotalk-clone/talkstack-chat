@@ -33,7 +33,7 @@ class ReadReceiptServiceTest extends ChatIntegrationTestSupport {
     void clean() {
         redis.delete(RedisKeys.roomRead(ROOM_ID));
 
-        // 방 멤버를 캐시에 심어둡니다. 이게 없으면 읽음 전파가 kakao-api gRPC 를
+        // 방 멤버를 캐시에 심어둡니다. 이게 없으면 읽음 전파가 talkstack-api gRPC 를
         // 호출하려다 실패합니다 — 전파 실패는 읽음 처리를 막지 않도록 되어 있지만,
         // 여기서는 전파 경로까지 정상적으로 도는 상태를 만들어 검증합니다.
         redis.delete(RedisKeys.roomMembers(ROOM_ID));

@@ -1,12 +1,12 @@
 spring:
   application:
-    name: kakao-chat
+    name: talkstack-chat
   profiles:
     default: local
 
   # ── 메시지 저장소: MongoDB ──────────────────────────────────
   #  단건 append · 조인 없음 · 트랜잭션 불필요 → 관계형이 줄 게 없습니다.
-  #  users/friends/rooms 는 kakao-api 가 MySQL 로 다룹니다.
+  #  users/friends/rooms 는 talkstack-api 가 MySQL 로 다룹니다.
   data:
     mongodb:
       # 로컬 스택은 인증을 켜지 않습니다 (replica set + 인증은 keyFile 이 필요).
@@ -59,10 +59,15 @@ grpc:
   client:
     room-service:
       # 방 멤버 조회. Redis 캐시가 미스일 때만 호출되므로 트래픽은 낮습니다.
-      address: ${ROOM_GRPC:static://localhost:9091}
+      # ★ static:// 이 아니라 dns:/// 입니다.
+      #   static:// 은 <b>기동 시 한 번만</b> 이름을 풉니다. 상대 서비스가 재시작해
+      #   IP 가 바뀌면 죽은 주소로 영원히 다이얼합니다 — 이쪽을 같이 재시작하기 전까지
+      #   계속 "Connection refused" 입니다. 실제로 이 함정에 걸렸습니다.
+      #   dns:/// 는 채널이 실패하면 다시 풉니다.
+      address: ${ROOM_GRPC:dns:///localhost:9091}
       negotiation-type: plaintext
   server:
-    # 9092~9093 은 Kafka(브로커/컨트롤러), 9090 은 Prometheus, 9091 은 kakao-api gRPC.
+    # 9092~9093 은 Kafka(브로커/컨트롤러), 9090 은 Prometheus, 9091 은 talkstack-api gRPC.
     # 인프라와 겹치지 않는 포트를 씁니다.
     port: 9095
 
@@ -103,4 +108,4 @@ spring:
 grpc:
   client:
     room-service:
-      address: ${ROOM_GRPC:static://api:9091}
+      address: ${ROOM_GRPC:dns:///api:9091}

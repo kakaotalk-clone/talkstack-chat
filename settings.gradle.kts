@@ -1,4 +1,4 @@
-rootProject.name = "kakao-chat"
+rootProject.name = "talkstack-chat"
 
 include("chat-domain")
 include("chat-app")

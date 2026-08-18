@@ -23,7 +23,7 @@ public class MessageEventSerializer {
                 .setMessage(toProto(message))
                 .addAllMemberIds(memberIds)
                 .setMemberCount(memberIds.size())
-                // 채팅 목록용 요약. kakao-api 가 chat_rooms 에 복제합니다 —
+                // 채팅 목록용 요약. talkstack-api 가 chat_rooms 에 복제합니다 —
                 // 포맷 규칙을 저쪽에서 다시 구현하면 어긋나므로 여기서 계산합니다.
                 .setPreview(message.preview())
                 .setOccurredAt(message.createdAt().toEpochMilli())

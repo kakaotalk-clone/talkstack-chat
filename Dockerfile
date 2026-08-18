@@ -2,7 +2,7 @@
 #   docker build --build-arg MODULE=chat-app      .
 #   docker build --build-arg MODULE=chat-consumer .
 #
-# 호스트에서 미리 빌드한 JAR 을 담기만 합니다 (kakao-protocol 이 로컬 ~/.m2 에 있으므로).
+# 호스트에서 미리 빌드한 JAR 을 담기만 합니다 (talkstack-protocol 이 로컬 ~/.m2 에 있으므로).
 # 사전: ./gradlew bootJar
 FROM eclipse-temurin:17-jre-alpine
 

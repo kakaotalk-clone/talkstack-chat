@@ -23,7 +23,7 @@ import java.util.List;
  * <p>관계형에 뒀다면 seq 발번(Redis) · 이벤트 발행(Kafka) · 미읽음 계산(Redis)이
  * 전부 외부 호출이라, 이들을 트랜잭션 밖으로 빼내는 설계가 필요했습니다.
  * 저장소를 바꾸면서 그 문제 자체가 사라졌습니다.
- * (ARCHITECTURE.md §6-A — 이제 그 계산은 kakao-api 에만 적용됩니다)
+ * (ARCHITECTURE.md §6-A — 이제 그 계산은 talkstack-api 에만 적용됩니다)
  *
  * <p>멱등성은 2중입니다. 아래 사전 조회가 빠른 경로이고, 동시 재전송은
  * {@code uk_room_client_msg} 유니크 인덱스가 막습니다.

@@ -13,7 +13,7 @@ allprojects {
     version = "0.0.1-SNAPSHOT"
 
     repositories {
-        // kakao-protocol 은 로컬 ~/.m2 에서 가져옵니다 (원격 저장소 없음)
+        // talkstack-protocol 은 로컬 ~/.m2 에서 가져옵니다 (원격 저장소 없음)
         mavenLocal()
         mavenCentral()
     }

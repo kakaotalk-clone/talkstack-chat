@@ -47,7 +47,7 @@ class MessageQueryServiceTest extends ChatIntegrationTestSupport {
     void clean() {
         mongo.getCollection("messages").deleteMany(new org.bson.Document("r", ROOM_ID));
 
-        // 방 멤버를 캐시에 심습니다. 없으면 kakao-api gRPC 를 부르려다 실패합니다.
+        // 방 멤버를 캐시에 심습니다. 없으면 talkstack-api gRPC 를 부르려다 실패합니다.
         redis.delete(RedisKeys.roomMembers(ROOM_ID));
         redis.opsForSet().add(RedisKeys.roomMembers(ROOM_ID), String.valueOf(MEMBER));
     }
