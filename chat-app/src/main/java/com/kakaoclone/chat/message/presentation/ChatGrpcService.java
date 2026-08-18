@@ -10,6 +10,8 @@ import com.kakaoclone.common.error.BusinessException;
 import com.kakaoclone.protocol.chat.ChatServiceGrpc;
 import com.kakaoclone.protocol.chat.DeleteMessageRequest;
 import com.kakaoclone.protocol.chat.DeleteMessageResponse;
+import com.kakaoclone.protocol.chat.LoadHistoryRequest;
+import com.kakaoclone.protocol.chat.LoadHistoryResponse;
 import com.kakaoclone.protocol.chat.MarkReadRequest;
 import com.kakaoclone.protocol.chat.MarkReadResponse;
 import com.kakaoclone.protocol.chat.RoomDelta;
@@ -104,6 +106,33 @@ public class ChatGrpcService extends ChatServiceGrpc.ChatServiceImplBase {
                     .setSeq(request.getSeq())
                     .build());
             observer.onCompleted();
+        } catch (BusinessException e) {
+            observer.onError(toStatus(e).asRuntimeException());
+        }
+    }
+
+    /**
+     * 과거 메시지 페이징.
+     *
+     * <p>{@code sync} 가 {@code requiresFullReload} 를 돌려준 뒤 클라이언트가
+     * 회복하는 경로이기도 합니다. 이게 없으면 200건 넘게 밀린 방은
+     * 영영 빈 화면으로 남습니다.
+     */
+    @Override
+    public void loadHistory(LoadHistoryRequest request,
+                            StreamObserver<LoadHistoryResponse> observer) {
+        try {
+            var page = queryService.loadHistory(
+                    request.getRoomId(), request.getUserId(),
+                    request.getBeforeSeq(), request.getLimit());
+
+            LoadHistoryResponse.Builder response = LoadHistoryResponse.newBuilder()
+                    .setHasMore(page.hasMore());
+            page.messages().forEach(m -> response.addMessages(messageMapper.toProto(m)));
+
+            observer.onNext(response.build());
+            observer.onCompleted();
+
         } catch (BusinessException e) {
             observer.onError(toStatus(e).asRuntimeException());
         }
