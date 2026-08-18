@@ -1,6 +1,7 @@
 package com.kakaoclone.chat.consumer.fanout;
 
 import com.google.protobuf.InvalidProtocolBufferException;
+import com.kakaoclone.chat.consumer.push.PushRequestPublisher;
 import com.kakaoclone.protocol.event.MessageCreated;
 import com.kakaoclone.protocol.ws.FrameType;
 import com.kakaoclone.protocol.ws.Msg;
@@ -12,6 +13,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -33,6 +35,7 @@ public class MessageCreatedConsumer {
 
     private final SessionLocator sessionLocator;
     private final GatewayRelayer relayer;
+    private final PushRequestPublisher pushPublisher;
 
     @KafkaListener(topics = "message.created", groupId = "chat-fanout")
     public void onMessageCreated(ConsumerRecord<String, byte[]> record, Acknowledgment ack) {
@@ -61,11 +64,12 @@ public class MessageCreatedConsumer {
     private void fanout(MessageCreated event) {
         var message = event.getMessage();
 
-        // 접속 중인 수신자만 남습니다. 미접속자는 Web Push 대상 (Phase 3).
+        // 접속 중인 수신자만 남습니다.
         Map<Long, Set<String>> online = sessionLocator.locate(event.getMemberIdsList());
 
         if (online.isEmpty()) {
             log.debug("접속 중인 수신자 없음: room={}, seq={}", message.getRoomId(), message.getSeq());
+            notifyOffline(event, online);
             return;
         }
 
@@ -93,5 +97,35 @@ public class MessageCreatedConsumer {
 
         log.debug("fanout 완료: room={}, seq={}, 대상 {}명",
                 message.getRoomId(), message.getSeq(), online.size());
+
+        // ★ 실시간 릴레이를 <b>끝낸 뒤에</b> 푸시를 발행합니다.
+        //   순서를 바꾸면 푸시 발행이 실패했을 때 예외가 위로 올라가
+        //   접속 중인 사람에게 갈 메시지까지 못 가고, 재처리되면서
+        //   같은 메시지가 두 번 그려집니다. 실시간 전달이 우선입니다.
+        notifyOffline(event, online);
+    }
+
+    /**
+     * 미접속자에게 Web Push 요청을 발행합니다.
+     *
+     * <p>발신자는 제외합니다 — 자기가 보낸 메시지를 알림으로 받으면 이상합니다.
+     * 판단에 쓰는 세션 레지스트리는 fanout 이 이미 조회했으므로 추가 비용이 없습니다.
+     *
+     * <p>실패해도 예외를 올리지 않습니다. 알림은 늦으면 가치가 없어서 재처리할 이유가
+     * 없고, 여기서 던지면 이미 성공한 실시간 릴레이까지 되돌아갑니다.
+     */
+    private void notifyOffline(MessageCreated event, Map<Long, Set<String>> online) {
+        var message = event.getMessage();
+        List<Long> offline = event.getMemberIdsList().stream()
+                .filter(id -> id != message.getSenderId())
+                .filter(id -> !online.containsKey(id))
+                .toList();
+        try {
+            pushPublisher.publish(offline, message.getRoomId(), message.getSenderId(),
+                    message.getSeq(), event.getPreview());
+        } catch (RuntimeException e) {
+            log.error("push.required 발행 실패(메시지 전달에는 영향 없음): room={}, seq={}",
+                    message.getRoomId(), message.getSeq(), e);
+        }
     }
 }

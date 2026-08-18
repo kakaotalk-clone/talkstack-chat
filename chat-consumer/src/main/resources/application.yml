@@ -11,6 +11,18 @@ spring:
       value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
       auto-offset-reset: latest   # 밀린 메시지를 몰아서 릴레이하지 않습니다
       enable-auto-commit: false   # 처리 성공 후 수동 커밋
+    # ── 프로듀서 (push.required) ──
+    #  ★ 기본 value-serializer 는 StringSerializer 입니다. protobuf 바이트를
+    #    그대로 보내면 "Can't convert value of class [B" 로 발행이 실패합니다.
+    #    이 서비스는 원래 소비만 했기 때문에 프로듀서 설정이 없었습니다.
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      # 알림은 늦으면 가치가 없습니다. Kafka 가 느리면 빨리 포기합니다.
+      properties:
+        max.block.ms: 2000
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 5000
     listener:
       # ★ enable-auto-commit=false 만으로는 부족합니다.
       #   ack-mode 기본값은 BATCH 이고, 그 상태에서는 리스너에 Acknowledgment 가

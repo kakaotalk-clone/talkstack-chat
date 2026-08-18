@@ -54,12 +54,31 @@ class ReadReceiptServiceTest extends ChatIntegrationTestSupport {
 
     @Test
     void 자기가_읽은_위치의_메시지는_미읽음에서_빠진다() {
+        // 전원이 읽어야 "1" 이 사라집니다. 한 명이라도 빠지면 남습니다 —
+        // 아래 '한_번도_안_읽은_멤버도_미읽음에_포함된다' 가 그 경우입니다.
         service.markRead(ROOM_ID, ALICE, 100);
+        service.markRead(ROOM_ID, BOB, 100);
+        service.markRead(ROOM_ID, CAROL, 100);
 
         // seq 100 을 읽었으므로 100 번 메시지는 이미 본 것
         assertThat(service.unreadCount(ROOM_ID, 100)).isZero();
         // 101 번은 아직 못 봄
-        assertThat(service.unreadCount(ROOM_ID, 101)).isEqualTo(1);
+        assertThat(service.unreadCount(ROOM_ID, 101)).isEqualTo(3);
+    }
+
+    /**
+     * ★ 한 번도 읽지 않은 사람이 계산에서 빠지면 안 됩니다.
+     *
+     * <p>읽음 집합에 없는 멤버는 {@code ZCOUNT} 에서 통째로 누락됩니다.
+     * 그러면 3명 방에서 한 명만 읽어도 미읽음이 0 이 되어 발신자 화면의 "1" 이
+     * 즉시 사라집니다. {@code ensureMembers} 가 전원을 0 으로 등록해 막습니다.
+     */
+    @Test
+    void 한_번도_안_읽은_멤버도_미읽음에_포함된다() {
+        service.markRead(ROOM_ID, ALICE, 100);
+
+        assertThat(service.unreadCount(ROOM_ID, 100)).isEqualTo(2);   // BOB, CAROL
+        assertThat(service.markRead(ROOM_ID, BOB, 100).minReadSeq()).isZero();   // CAROL 이 0
     }
 
     /**
@@ -71,10 +90,13 @@ class ReadReceiptServiceTest extends ChatIntegrationTestSupport {
     @Test
     void 늦게_도착한_오래된_읽음_이벤트는_무시된다() {
         service.markRead(ROOM_ID, ALICE, 100);
+        service.markRead(ROOM_ID, BOB, 100);
+        service.markRead(ROOM_ID, CAROL, 100);
 
         var result = service.markRead(ROOM_ID, ALICE, 50);
 
         assertThat(result.changed()).isFalse();
+        // ALICE 의 위치가 50 으로 내려갔다면 여기서 1 이 나옵니다
         assertThat(service.unreadCount(ROOM_ID, 51)).isZero();   // 여전히 읽은 상태
     }
 
@@ -100,6 +122,7 @@ class ReadReceiptServiceTest extends ChatIntegrationTestSupport {
     @Test
     void 방을_나가면_미읽음_계산에서_빠진다() {
         service.markRead(ROOM_ID, ALICE, 100);
+        service.markRead(ROOM_ID, CAROL, 100);
         service.markRead(ROOM_ID, BOB, 10);
         assertThat(service.unreadCount(ROOM_ID, 50)).isEqualTo(1);   // BOB 이 안 읽음
 
@@ -112,6 +135,8 @@ class ReadReceiptServiceTest extends ChatIntegrationTestSupport {
     @Test
     void 재입장해도_읽음위치가_0으로_되돌아가지_않는다() {
         service.markRead(ROOM_ID, ALICE, 100);
+        service.markRead(ROOM_ID, BOB, 100);
+        service.markRead(ROOM_ID, CAROL, 100);
 
         service.onJoin(ROOM_ID, ALICE);   // addIfAbsent 라 덮어쓰지 않음
 
