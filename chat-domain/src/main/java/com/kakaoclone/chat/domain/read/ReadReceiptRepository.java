@@ -29,4 +29,7 @@ public interface ReadReceiptRepository {
     void initMember(long roomId, long userId);
 
     void removeMember(long roomId, long userId);
+
+    /** 읽음 집합에 등록된 인원 수. 멤버 수와 다르면 초기화가 필요합니다 */
+    long memberCount(long roomId);
 }

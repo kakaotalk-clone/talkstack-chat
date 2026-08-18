@@ -29,4 +29,8 @@ public interface MessageEventPublisher {
      */
     void publishReadUpdated(long roomId, long userId, long seq, long minReadSeq,
                             java.util.List<Long> memberIds);
+
+    /** 삭제 사실을 방 참여자에게 알립니다 (같은 fanout 파이프라인) */
+    void publishMessageDeleted(long roomId, long seq, long deletedBy,
+                               java.util.List<Long> memberIds);
 }

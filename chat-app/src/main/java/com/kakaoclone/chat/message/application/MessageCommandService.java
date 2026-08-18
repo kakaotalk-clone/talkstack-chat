@@ -71,7 +71,11 @@ public class MessageCommandService {
                     .orElseThrow(() -> new BusinessException(ErrorCode.INTERNAL_ERROR));
         }
 
-        // 4) 발신자를 읽은 것으로 처리합니다.
+        // 4) 참여자 전원이 읽음 집합에 있어야 미읽음 수가 맞습니다.
+        //    한 번도 읽지 않은 사람이 빠지면 그만큼 적게 세어집니다.
+        readReceiptService.ensureMembers(command.roomId(), memberIds);
+
+        //    발신자를 읽은 것으로 처리합니다.
         //    이벤트 발행보다 먼저 해야 아래 unreadCount 에서 발신자가 빠집니다.
         readReceiptService.markSelfRead(command.roomId(), command.senderId(), seq);
 

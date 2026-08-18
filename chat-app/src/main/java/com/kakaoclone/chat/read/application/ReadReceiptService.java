@@ -33,6 +33,9 @@ public class ReadReceiptService {
      * @return 갱신됐으면 새 {@code minReadSeq}, 오래된 이벤트라 무시했으면 비어 있음
      */
     public ReadResult markRead(long roomId, long userId, long seq) {
+        // 최소값이 맞으려면 전원이 집합에 있어야 합니다
+        ensureMembers(roomId, roomMemberPort.findActiveMemberIds(roomId));
+
         boolean changed = readReceiptRepository.markRead(roomId, userId, seq);
         if (!changed) {
             // 순서가 뒤바뀌어 도착한 이벤트 — 발행조차 하지 않습니다.
@@ -59,6 +62,25 @@ public class ReadReceiptService {
         }
 
         return ReadResult.updated(minReadSeq);
+    }
+
+    /**
+     * 방 참여자 전원이 읽음 집합에 들어 있도록 보장합니다.
+     *
+     * <p><b>이게 없으면 미읽음 계산이 조용히 틀립니다.</b> 한 번도 읽지 않은 사람은
+     * Sorted Set 에 아예 없어서 {@code ZCOUNT}·최소값 계산에서 통째로 빠집니다.
+     * 5명 방에서 1명만 읽어도 {@code minReadSeq} 가 최신으로 올라가
+     * 발신자 화면의 "1" 이 사라져 버립니다.
+     *
+     * <p>매번 전원을 넣지 않고 <b>인원 수만 먼저 비교</b>합니다 —
+     * 평소에는 ZCARD 한 번으로 끝나고, 실제 초기화는 방이 만들어진 직후나
+     * 새 멤버가 들어온 직후에만 일어납니다.
+     */
+    public void ensureMembers(long roomId, java.util.List<Long> memberIds) {
+        if (readReceiptRepository.memberCount(roomId) >= memberIds.size()) {
+            return;
+        }
+        memberIds.forEach(id -> readReceiptRepository.initMember(roomId, id));
     }
 
     /**

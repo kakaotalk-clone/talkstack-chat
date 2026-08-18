@@ -111,6 +111,33 @@ public class MessageMongoRepository implements MessageRepository {
     }
 
     @Override
+    public Optional<Message> findBySeq(long roomId, long seq) {
+        Query query = Query.query(Criteria.where(FIELD_ROOM).is(roomId).and(FIELD_SEQ).is(seq));
+        return Optional.ofNullable(mongoTemplate.findOne(query, MessageDocument.class))
+                .map(MessageDocument::toDomain);
+    }
+
+    /**
+     * 논리 삭제. 본문도 함께 비웁니다 — 삭제했는데 DB 에 내용이 남아 있으면
+     * 나중에 어떤 경로로든 새어 나갈 수 있습니다.
+     */
+    @Override
+    public boolean markDeleted(long roomId, long seq) {
+        Query query = Query.query(Criteria
+                .where(FIELD_ROOM).is(roomId)
+                .and(FIELD_SEQ).is(seq)
+                .and("del").is(null));
+
+        var update = new org.springframework.data.mongodb.core.query.Update()
+                .set("del", java.time.Instant.now())
+                .unset("m")
+                .unset("a");
+
+        return mongoTemplate.updateFirst(query, update, MessageDocument.class)
+                .getModifiedCount() > 0;
+    }
+
+    @Override
     public long countByRoomId(long roomId) {
         return mongoTemplate.count(
                 Query.query(Criteria.where(FIELD_ROOM).is(roomId)), MessageDocument.class);

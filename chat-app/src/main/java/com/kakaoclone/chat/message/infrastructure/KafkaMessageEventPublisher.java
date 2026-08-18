@@ -23,9 +23,30 @@ public class KafkaMessageEventPublisher implements MessageEventPublisher {
 
     public static final String TOPIC_MESSAGE_CREATED = "message.created";
     public static final String TOPIC_READ_UPDATED = "read.updated";
+    public static final String TOPIC_MESSAGE_DELETED = "message.deleted";
 
     private final KafkaTemplate<String, byte[]> kafkaTemplate;
     private final MessageEventSerializer serializer;
+
+    @Override
+    public void publishMessageDeleted(long roomId, long seq, long deletedBy,
+                                      java.util.List<Long> memberIds) {
+        byte[] payload = com.kakaoclone.protocol.event.MessageDeleted.newBuilder()
+                .setRoomId(roomId)
+                .setSeq(seq)
+                .setDeletedBy(deletedBy)
+                .addAllMemberIds(memberIds)
+                .setOccurredAt(System.currentTimeMillis())
+                .build()
+                .toByteArray();
+
+        kafkaTemplate.send(TOPIC_MESSAGE_DELETED, String.valueOf(roomId), payload)
+                .whenComplete((r, ex) -> {
+                    if (ex != null) {
+                        log.error("message.deleted 발행 실패: room={}, seq={}", roomId, seq, ex);
+                    }
+                });
+    }
 
     @Override
     public void publishReadUpdated(long roomId, long userId, long seq, long minReadSeq,

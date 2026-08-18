@@ -75,6 +75,12 @@ public class RedisReadReceiptRepository implements ReadReceiptRepository {
     }
 
     @Override
+    public long memberCount(long roomId) {
+        Long size = redis.opsForZSet().size(RedisKeys.roomRead(roomId));
+        return size == null ? 0L : size;
+    }
+
+    @Override
     public void removeMember(long roomId, long userId) {
         redis.opsForZSet().remove(RedisKeys.roomRead(roomId), String.valueOf(userId));
     }

@@ -1,12 +1,15 @@
 package com.kakaoclone.chat.message.presentation;
 
 import com.kakaoclone.chat.message.application.MessageCommandService;
+import com.kakaoclone.chat.message.application.MessageDeleteService;
 import com.kakaoclone.chat.message.application.MessageQueryService;
 import com.kakaoclone.chat.message.application.SendCommand;
 import com.kakaoclone.chat.message.application.SendResult;
 import com.kakaoclone.chat.read.application.ReadReceiptService;
 import com.kakaoclone.common.error.BusinessException;
 import com.kakaoclone.protocol.chat.ChatServiceGrpc;
+import com.kakaoclone.protocol.chat.DeleteMessageRequest;
+import com.kakaoclone.protocol.chat.DeleteMessageResponse;
 import com.kakaoclone.protocol.chat.MarkReadRequest;
 import com.kakaoclone.protocol.chat.MarkReadResponse;
 import com.kakaoclone.protocol.chat.RoomDelta;
@@ -35,6 +38,7 @@ public class ChatGrpcService extends ChatServiceGrpc.ChatServiceImplBase {
     private final ReadReceiptService readReceiptService;
     private final ChatMessageMapper messageMapper;
     private final MessageTypeMapper typeMapper;
+    private final MessageDeleteService deleteService;
 
     @Override
     public void sendMessage(SendMessageRequest request,
@@ -88,6 +92,21 @@ public class ChatGrpcService extends ChatServiceGrpc.ChatServiceImplBase {
 
         observer.onNext(response.build());
         observer.onCompleted();
+    }
+
+    @Override
+    public void deleteMessage(DeleteMessageRequest request,
+                              StreamObserver<DeleteMessageResponse> observer) {
+        try {
+            deleteService.delete(request.getRoomId(), request.getSeq(), request.getRequester());
+            observer.onNext(DeleteMessageResponse.newBuilder()
+                    .setRoomId(request.getRoomId())
+                    .setSeq(request.getSeq())
+                    .build());
+            observer.onCompleted();
+        } catch (BusinessException e) {
+            observer.onError(toStatus(e).asRuntimeException());
+        }
     }
 
     private Status toStatus(BusinessException e) {
